@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulador Acústico — Ondas Esféricas | UPSE Física II</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { overflow: hidden; background: #080c14; }
+    canvas { display: block; }
+    
+    .panel {
+      position: absolute; top: 20px; left: 20px;
+      background: rgba(10, 18, 35, 0.92);
+      padding: 22px; border-radius: 14px;
+      color: white; min-width: 340px;
+      border: 1px solid #4ac2ff;
+      box-shadow: 0 0 30px rgba(74, 194, 255, 0.12);
+      backdrop-filter: blur(8px);
+    }
+    .panel h2 { font-size: 18px; margin-bottom: 18px; color: #70d0ff; display: flex; align-items: center; gap: 8px; }
+    .control { margin: 16px 0; }
+    label { display: block; font-size: 14px; margin-bottom: 6px; color: #b8e4ff; }
+    input[type="range"] { 
+      width: 100%; height: 6px; border-radius: 3px;
+      background: linear-gradient(to right, #2a6b9e, #4ac2ff);
+      outline: none; -webkit-appearance: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px;
+      border-radius: 50%; background: #fff; cursor: pointer;
+      box-shadow: 0 0 6px rgba(74, 194, 255, 0.6);
+    }
+    .valor { display: inline-block; float: right; font-weight: 600; color: #ffd54f; font-size: 14px; }
+    
+    .datos {
+      margin-top: 20px; padding-top: 18px;
+      border-top: 1px solid #1e4270; font-size: 13px;
+    }
+    .datos p { margin: 8px 0; display: flex; justify-content: space-between; }
+    .etiqueta { color: #8ab6e6; }
+    .valor-num { color: #79ff9c; font-weight: bold; }
+    
+    .info-db {
+      position: absolute; bottom: 20px; left: 20px;
+      background: rgba(10, 18, 35, 0.92);
+      padding: 16px; border-radius: 10px;
+      color: white; font-size: 13px;
+      border: 1px solid #4ac2ff;
+      max-width: 320px;
+      line-height: 1.6;
+    }
+    .info-db strong { color: #ffd54f; }
+    .controles-ayuda {
+      position: absolute; bottom: 20px; right: 20px;
+      background: rgba(10, 18, 35, 0.92);
+      padding: 14px; border-radius: 10px;
+      color: #ccc; font-size: 12px;
+      border: 1px solid #4ac2ff;
+      line-height: 1.8;
+    }
+    .separador { height: 1px; background: linear-gradient(to right, transparent, #2a6b9e, transparent); margin: 14px 0; }
+    .titulo-seccion { font-size: 13px; color: #70d0ff; margin-bottom: 8px; font-weight: 600; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+</head>
+<body>
+
+<div class="panel">
+  <h2>🔊 Simulador de Ondas Sonoras Esféricas</h2>
+  
+  <div class="titulo-seccion">Parámetros de la Fuente</div>
+  
+  <div class="control">
+    <label>Frecuencia (f) <span class="valor" id="valF">440 Hz</span></label>
+    <input type="range" id="frecuencia" min="100" max="2000" step="50" value="440">
+  </div>
+  
+  <div class="control">
+    <label>Potencia de la Fuente <span class="valor" id="valP">0.010 W</span></label>
+    <input type="range" id="potencia" min="0.001" max="0.1" step="0.001" value="0.01">
+  </div>
+  
+  <div class="separador"></div>
+  <div class="titulo-seccion">Condiciones del Medio</div>
+  
+  <div class="control">
+    <label>Temperatura del Aire <span class="valor" id="valT">20.0 °C</span></label>
+    <input type="range" id="temperatura" min="-10" max="40" step="1" value="20">
+  </div>
+
+  <div class="datos">
+    <p><span class="etiqueta">Rapidez del sonido (v):</span> <span class="valor-num" id="calcV">343.2 m/s</span></p>
+    <p><span class="etiqueta">Longitud de onda (λ):</span> <span class="valor-num" id="calcLambda">0.780 m</span></p>
+    <p><span class="etiqueta">Período (T):</span> <span class="valor-num" id="calcT">2.27 ms</span></p>
+    <p><span class="etiqueta">Intensidad a 1 m:</span> <span class="valor-num" id="calcI">7.96×10⁻⁴ W/m²</span></p>
+    <p><span class="etiqueta">Nivel sonoro a 1 m:</span> <span class="valor-num" id="calcDB">89.0 dB</span></p>
+    <p><span class="etiqueta">Intensidad a 2 m:</span> <span class="valor-num" id="calcI2">1.99×10⁻⁴ W/m²</span></p>
+    <p><span class="etiqueta">Nivel a 2 m:</span> <span class="valor-num" id="calcDB2">83.0 dB</span></p>
+  </div>
+</div>
+
+<div class="info-db">
+  📏 <strong>Ley de la Inversa del Cuadrado:</strong><br>
+  I = P / (4πr²) &nbsp;&nbsp;→&nbsp;&nbsp; I ∝ 1/r²<br>
+  Duplicar la distancia reduce la intensidad a 1/4 y baja el nivel <strong>≈6 dB</strong>
+</div>
+
+<div class="controles-ayuda">
+  🖱️ <strong>Controles:</strong><br>
+  • Arrastrar ratón → Rotar vista<br>
+  • Rueda → Acercar/Alejar<br>
+  • Sliders → Modificar parámetros
+</div>
+
+<script>
+// ===== CONSTANTES FÍSICAS =====
+const I0 = 1e-12;  // Intensidad de referencia (umbral de audición) en W/m²
+
+// ===== PARÁMETROS MODIFICABLES =====
+let f = 440;        // Frecuencia (Hz)
+let Tc = 20;        // Temperatura del aire (°C)
+let P = 0.01;       // Potencia de la fuente (W)
+
+// ===== ESCENA THREE.JS =====
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080c14);
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+// ===== LUCES =====
+const luzAmb = new THREE.AmbientLight(0xffffff, 0.4);
+scene.add(luzAmb);
+const luzDir = new THREE.DirectionalLight(0xffffff, 0.8);
+luzDir.position.set(15, 25, 15);
+scene.add(luzDir);
+
+// ===== PLANO DE SUELO Y CUADRÍCULA =====
+const sueloGeom = new THREE.PlaneGeometry(40, 40);
+const sueloMat = new THREE.MeshBasicMaterial({ 
+  color: 0x0f1828, transparent: true, opacity: 0.6, side: THREE.DoubleSide 
+});
+const suelo = new THREE.Mesh(sueloGeom, sueloMat);
+suelo.rotation.x = -Math.PI / 2;
+suelo.position.y = -0.15;
+scene.add(suelo);
+
+// Cuadrícula de referencia
+const cuadricula = new THREE.GridHelper(40, 40, 0x1a3050, 0x152540);
+cuadricula.position.y = -0.14;
+scene.add(cuadricula);
+
+// ===== FUENTE SONORA =====
+const fuenteGeom = new THREE.SphereGeometry(0.3, 32, 32);
+const fuenteMat = new THREE.MeshPhongMaterial({ 
+  color: 0xffd54f, emissive: 0xffa500, emissiveIntensity: 0.6
+});
+const fuente = new THREE.Mesh(fuenteGeom, fuenteMat);
+scene.add(fuente);
+
+// Anillo interno de la fuente
+const anilloIntGeom = new THREE.RingGeometry(0.35, 0.4, 64);
+const anilloIntMat = new THREE.MeshBasicMaterial({ 
+  color: 0xffd54f, transparent: true, opacity: 0.8, side: THREE.DoubleSide
+});
+const anilloInt = new THREE.Mesh(anilloIntGeom, anilloIntMat);
+anilloInt.rotation.x = -Math.PI / 2;
+anilloInt.position.y = 0.01;
+scene.add(anilloInt);
+
+// ===== SISTEMA DE FRENTES DE ONDA =====
+const MAX_FRENTES = 15;
+const FRENTE_MAX_RADIO = 18;
+const frentesActivos = [];
+
+class FrenteDeOnda {
+  constructor() {
+    this.geom = new THREE.RingGeometry(0.03, 0.08, 80);
+    this.mat = new THREE.MeshBasicMaterial({ 
+      color: 0x4ac2ff, transparent: true, opacity: 0.55, 
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+    });
+    this.mesh = new THREE.Mesh(this.geom, this.mat);
+    this.mesh.rotation.x = -Math.PI / 2;
+    this.mesh.position.y = 0.02;
+    this.edad = 0;
+    this.activo = false;
+    scene.add(this.mesh);
+  }
+  
+  activar() {
+    this.edad = 0;
+    this.activo = true;
+    this.mesh.scale.set(0.01, 0.01, 1);
+    this.mat.opacity = 0.55;
+  }
+  
+  actualizar(dt, velocidad) {
+    if (!this.activo) return;
+    this.edad += dt;
+    const radio = this.edad * velocidad;
+    
+    if (radio > FRENTE_MAX_RADIO) {
+      this.activo = false;
+      this.mesh.visible = false;
+      return;
+    }
+    
+    // Escalar y atenuar
+    const escala = radio / 0.05;
+    this.mesh.scale.set(escala, escala, 1);
+    this.mat.opacity = Math.max(0.04, 0.55 / Math.pow(radio / 2 + 1, 1.2));
+  }
+  
+  destruir() {
+    scene.remove(this.mesh);
+    this.geom.dispose();
+    this.mat.dispose();
+  }
+}
+
+// Inicializar pool de frentes
+const poolFrentes = [];
+for (let i = 0; i < MAX_FRENTES; i++) {
+  const frente = new FrenteDeOnda();
+  frente.mesh.visible = false;
+  poolFrentes.push(frente);
+}
+
+function emitirFrente() {
+  for (const frente of poolFrentes) {
+    if (!frente.activo) {
+      frente.activar();
+      frente.mesh.visible = true;
+      return;
+    }
+  }
+}
+
+// ===== CÁLCULOS FÍSICOS =====
+function calcularTodo() {
+  // Velocidad del sonido en m/s
+  const v = 331.5 * Math.sqrt(1 + Tc / 273.15);
+  
+  // Longitud de onda en metros
+  const lambda = v / f;
+  
+  // Período en segundos y milisegundos
+  const T = 1 / f;
+  
+  // Intensidad a distintas distancias
+  const I1 = P / (4 * Math.PI * Math.pow(1, 2));   // a 1m
+  const I2 = P / (4 * Math.PI * Math.pow(2, 2));   // a 2m
+  
+  // Nivel de intensidad en decibeles
+  const dB1 = 10 * Math.log10(Math.max(I1 / I0, 1e-20));
+  const dB2 = 10 * Math.log10(Math.max(I2 / I0, 1e-20));
+  
+  return { v, lambda, T, I1, I2, dB1, dB2 };
+}
+
+function actualizarInterfaz() {
+  const datos = calcularTodo();
+  
+  document.getElementById('valF').textContent = f.toFixed(0) + ' Hz';
+  document.getElementById('valT').textContent = Tc.toFixed(1) + ' °C';
+  document.getElementById('valP').textContent = P.toFixed(3) + ' W';
+  
+  document.getElementById('calcV').textContent = datos.v.toFixed(1) + ' m/s';
+  document.getElementById('calcLambda').textContent = datos.lambda.toFixed(3) + ' m';
+  document.getElementById('calcT').textContent = (datos.T * 1000).toFixed(2) + ' ms';
+  document.getElementById('calcI').textContent = datos.I1.toExponential(2) + ' W/m²';
+  document.getElementById('calcDB').textContent = datos.dB1.toFixed(1) + ' dB';
+  document.getElementById('calcI2').textContent = datos.I2.toExponential(2) + ' W/m²';
+  document.getElementById('calcDB2').textContent = datos.dB2.toFixed(1) + ' dB';
+}
+
+// ===== CONTROLES DE ENTRADA =====
+const inpFreq = document.getElementById('frecuencia');
+const inpTemp = document.getElementById('temperatura');
+const inpPot = document.getElementById('potencia');
+
+inpFreq.oninput = () => { f = parseFloat(inpFreq.value); actualizarInterfaz(); };
+inpTemp.oninput = () => { Tc = parseFloat(inpTemp.value); actualizarInterfaz(); };
+inpPot.oninput = () => { P = parseFloat(inpPot.value); actualizarInterfaz(); };
+actualizarInterfaz();
+
+// ===== CÁMARA Y CONTROLES DE RATÓN =====
+let anguloCam = Math.PI / 4;
+let distCam = 16;
+let altCam = 10;
+let ratonAbajo = false;
+let ultX = 0, ultY = 0;
+
+document.addEventListener('mousedown', e => {
+  ratonAbajo = true;
+  ultX = e.clientX;
+  ultY = e.clientY;
+});
+
+document.addEventListener('mouseup', () => {
+  ratonAbajo = false;
+});
+
+document.addEventListener('mousemove', e => {
+  if (ratonAbajo) {
+    const dx = e.clientX - ultX;
+    const dy = e.clientY - ultY;
+    anguloCam -= dx * 0.008;
+    altCam += dy * 0.015;
+    altCam = Math.max(1.5, Math.min(25, altCam));
+    ultX = e.clientX;
+    ultY = e.clientY;
+  }
+});
+
+document.addEventListener('wheel', e => {
+  e.preventDefault();
+  distCam += e.deltaY * 0.03;
+  distCam = Math.max(4, Math.min(45, distCam));
+});
+
+function actualizarCamara() {
+  camera.position.x = Math.sin(anguloCam) * distCam;
+  camera.position.z = Math.cos(anguloCam) * distCam;
+  camera.position.y = altCam;
+  camera.lookAt(0, 0, 0);
+}
+
+// ===== BUCLE DE ANIMACIÓN =====
+let tiempoAnterior = performance.now();
+let tiempoProximoFrente = 0;
+
+function animar(tiempoActual) {
+  requestAnimationFrame(animar);
+  const dt = Math.min((tiempoActual - tiempoAnterior) / 1000, 0.1);
+  tiempoAnterior = tiempoActual;
+  
+  // Velocidad actual del sonido
+  const v = 331.5 * Math.sqrt(1 + Tc / 273.15);
+  
+  // Emitir nuevos frentes según período
+  tiempoProximoFrente += dt;
+  const periodoEmision = 1 / f;
+  if (tiempoProximoFrente >= periodoEmision) {
+    emitirFrente();
+    tiempoProximoFrente = 0;
+  }
+  
+  // Actualizar todos los frentes activos
+  for (const frente of poolFrentes) {
+    frente.actualizar(dt, v);
+  }
+  
+  // Animación suave del centro
+  const pulso = 0.85 + 0.15 * Math.sin(tiempoActual * 0.003);
+  fuente.scale.set(pulso, pulso, pulso);
+  anilloInt.material.opacity = 0.4 + 0.4 * Math.sin(tiempoActual * 0.005);
+  
+  actualizarCamara();
+  renderer.render(scene, camera);
+}
+
+// ===== AJUSTE DE VENTANA =====
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ===== INICIAR SIMULACIÓN =====
+animar(performance.now());
+</script>
+</body>
+</html>
